@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>카드 뽑기 시뮬레이터 (단일 버튼 복구)</title>
+    <style>
+        /* [기본 스타일] */
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 50px;
+            background-color: #f4f4f4;
+        }
+
+        #mainControls, #shopControls {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .control-button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            transition: background-color 0.3s, opacity 0.3s;
+        }
+        
+        /* 단일 뽑기 버튼 스타일 */
+        #drawButton {
+            background-color: #4CAF50; /* 녹색 */
+            color: white;
+            font-size: 20px;
+            padding: 15px 30px;
+        }
+        
+        #clearButton {
+            background-color: #F44336;
+            color: white;
+            font-size: 16px;
+            padding: 15px 20px;
+        }
+
+        .shop-button {
+            background-color: #2196F3; 
+            color: white;
+            font-size: 1em;
+        }
+
+        #mainControls button:disabled, .shop-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        #currencyDisplay {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 2px solid #555;
+            border-radius: 5px;
+            background-color: #fff;
+        }
+
+        /* 최신 카드 표시 영역 스타일 */
+        #lastDrawnContainer {
+            margin: 20px 0;
+            padding: 15px;
+            border: 3px dashed #9C27B0;
+            background-color: #fff;
+            min-height: 180px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* 결과 목록 컨테이너 */
+        #resultContainer {
+            width: 95%; 
+            padding: 10px;
+            margin: 20px 0;
+            display: flex;
+            flex-wrap: wrap; 
+            justify-content: center;
+            overflow-x: hidden;
+            min-height: 200px;
+            border: 1px solid #ccc;
+            background-color: #fff;
+        }
+        
+        /* ⭐ 카드 래퍼 높이를 줄임 (라벨 제거) ⭐ */
+        .card-wrapper {
+            width: 170px; 
+            height: 305px; /* 카드 본체(300px)에 맞게 조정 */
+            margin: 10px; 
+            flex-shrink: 0; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        /* 카드 본체 */
+        .card {
+            display: flex;
+            flex-direction: column; 
+            padding: 5px; 
+            border: 2px solid #000; 
+            width: 166px;  
+            height: 296px; 
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            box-sizing: content-box;
+            margin-bottom: 5px; 
+        }
+
+        /* ⭐ 티어별 배경색 ⭐ */
+        .card.tier-1 { background-color: #5D4037 !important; }
+        .card.tier-2 { background-color: #A1887F !important; }
+        .card.tier-3 { background-color: #C0C0C0 !important; }
+        .card.tier-4 { background-color: #FFD700 !important; }
+        .card.tier-5 { background-color: #E5E4E2 !important; }
+        .card.tier-6 { background-color: #B9F2FF !important; }
+
+        /* ⭐ 교주팀 카드 배경색 (6티어 오버라이드) ⭐ */
+        .card.tier-6.team-cult { background-color: #FFFF00 !important; } 
+        
+        /* 캐릭터 사진 */
+        .character-pic {
+            width: 160px; 
+            height: 150px; 
+            border: 2px solid #000;
+            margin: 0 auto 5px; 
+            display: flex;
+            justify-content: center; 
+            align-items: center;
+            font-weight: bold;
+            color: white;
+            flex-shrink: 0;
+            background-size: cover; 
+            background-position: center; 
+            background-repeat: no-repeat;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        /* ⭐ 스킬 그리드 ⭐ */
+        .skill-grid-wrapper {
+            width: 100%; 
+            display: flex;
+            justify-content: center; 
+            align-items: center;
+            height: 105px;
+            box-sizing: border-box;
+            background-color: rgba(0, 0, 0, 0.1); 
+            border-radius: 3px;
+        }
+        
+        .skill-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr); 
+            grid-template-rows: repeat(2, 1fr); 
+            gap: 5px; 
+            width: 160px; 
+            height: 95px; 
+            box-sizing: border-box; 
+            background-color: transparent; 
+            align-content: center; 
+            justify-items: stretch; 
+        }
+
+        /* ⭐ 스킬 슬롯 ⭐ */
+        .skill-slot {
+            aspect-ratio: 1 / 1; 
+            border: 2px solid #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.6em; 
+            font-weight: bold;
+            line-height: 1.1;
+            text-align: center;
+            background-color: #424242; 
+            color: #ccc; 
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        .skill-slot.open {
+            background-color: #FFEB3B; 
+            color: #000;
+            font-size: 0.7em;
+        }
+        
+        .skill-slot.open[style*="background-image"] {
+            color: #fff; 
+            text-shadow: 1px 1px 2px #000; 
+            background-color: transparent; 
+        }
+    </style>
+</head>
+<body>
+
+    <h1>카드 뽑기 시뮬레이터</h1>
+    
+    <div id="currencyDisplay">
+        현재 재화: <span id="currentCurrency">10000</span>
+    </div>
+
+    <div id="mainControls">
+        <button id="drawButton" class="control-button" onclick="drawCard()">카드 뽑기 (200)</button>
+        <button id="clearButton" class="control-button" onclick="clearCards()">카드 초기화</button>
+    </div>
+
+    <h2>스킬 변경권 상점</h2>
+    <div id="shopControls">
+        <button id="buyT3" class="shop-button control-button" onclick="buyTicket(3)">3티어 변경권 (100)</button>
+        <button id="buyT4" class="shop-button control-button" onclick="buyTicket(4)">4티어 변경권 (200)</button>
+        <button id="buyT5" class="shop-button control-button" onclick="buyTicket(5)">5티어 변경권 (400)</button>
+        <button id="buyT6" class="shop-button control-button" onclick="buyTicket(6)">6티어 변경권 (800)</button>
+    </div>
+    
+    <h2>⭐ 방금 뽑은 카드 ⭐</h2>
+    <div id="lastDrawnContainer">
+        <p id="initialMessage">카드를 뽑아보세요!</p>
+    </div>
+
+    <h2>뽑은 카드 목록 (티어 순 정렬)</h2>
+    <div id="resultContainer">
+        </div>
+
+    <script>
+        // --- 전역 변수 및 데이터 관리 ---
+        let currentCurrency = 10000;
+        const DRAW_COST = 200; // 단일 뽑기 비용
+        const TICKET_COSTS = { 3: 100, 4: 200, 5: 400, 6: 800 };
+        const IMAGE_PATH = ''; 
+        let drawnCardsData = []; 
+        
+        const TEAM_COLORS = {
+            citizen: '#1E90FF', 
+            villain: '#F08080',
+            cult: '#9932CC' /* 교주팀 보라색 유지 */
+        };
+
+        const SKILL_IMAGE_MAP = {
+            "정의": "1정의.webp", "악행": "1악행.webp", "고무": "3고무.webp", "광기": "3광기.webp", "냉정": "3냉정p.webp",
+            "달변": "3달변.webp", // ⭐ 업데이트 됨 ⭐
+            "보험": "3보험.webp", "쇼맨십": "3쇼맨십p.webp", "숙련": "3숙련.webp", 
+            "열정": "3열정.webp", "탐욕": "3탐욕.webp", 
+
+            "처방": "간0처방.webp", "간호검시": "간1검시.webp", 
+            "선서": "간1선서.webp", "공갈": "건0공갈.webp", 
+            "길동무": "건1길동무.webp", // ⭐ 업데이트 됨 ⭐
+            "연타": "건1연타.webp",
+
+            "수색": "경0수색.webp", "기밀": "경1기밀.webp", 
+            "경찰도청": "경1도청.webp", "경찰부검": "경1부검.webp", 
+            "영장": "경1영장.webp", "DEFAULT": "default.webp" ,
+
+            "조회": "공0조회.webp", "감사": "공1감사.webp",
+            "공조": "공1공조.webp", "색출": "공1색출.webp"
+        };
+
+        const TIER_3_SKILLS = ["탐욕", "달변", "광기", "냉정", "고무","보험","쇼맨십", "숙련", "열정"];
+        const ADVANCED_SKILLS = {
+            villain: ["지령", "암구호", "시한부"], citizen: ["정보원","유품"], common: ["도주", "확성기","결백","독심술","밀서","배심원","위증","유언","지박령"],
+            unique: {
+                "마피아": ["수습", "퇴마","독살","무법","수배","승부수","야습","위선","은폐","저격"], "경찰": ["기밀"], "군인": ["불침번"],
+                "스파이": ["접선","첩보"]
+                "짐승인간": ["미정1"], "마담": ["미정2"], "도둑": ["미정3"], "마녀": ["미정4"], "과학자": ["미정5"], "사기꾼": ["미정6"],
+                "자경단원": ["미정7"], "요원": ["미정8"], "영매": ["미정9"], "연인": ["미정10"], "건달": ["미정11"], "기자": ["미정12"], 
+                "사립탐정": ["미정13"], "도굴꾼": ["미정14"], "테러리스트": ["미정15"], "성직자": ["미정16"], "예언자": ["미정17"], 
+                "판사": ["미정18"], "간호사": ["미정19"], "마술사": ["미정20"], "해커": ["미정21"], "심리학자": ["미정22"], 
+                "용병": ["미정23"], "공무원": ["미정24"], "비밀결사": ["미정25"], "파파라치": ["미정26"], "최면술사": ["미정27"], "점쟁이": ["미정28"],
+                "교주": ["지령"] 
+                "청부업자":["청부"]
+        };
+
+        const ALL_CHARACTERS = [
+            // 1티어 
+            { name: "시민", tier: 1, team: "citizen", image: "시민.webp", skills: ["정의"] },
+            { name: "악인", tier: 1, team: "villain", image: "악인.webp", skills: ["악행"] }, 
+            
+            // 6티어 (모든 직업을 6티어로 임시 설정)
+            { name: "경찰", tier: 6, team: "citizen", image: "경찰.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] }, 
+            { name: "군인", tier: 6, team: "citizen", image: "군인.webp", skills: ["정의", "방탄", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] }, 
+            { name: "정치인", tier: 6, team: "citizen", image: "정치인.webp", skills: ["정의", "처세", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] }, 
+            { name: "마피아", tier: 6, team: "villain", image: "마피아.webp", skills: ["악행", "처형", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] }, 
+            { name: "스파이", tier: 6, team: "villain", image: "스파이.webp", skills: ["악행", "자객", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] }, 
+            { name: "청부업자", tier: 6, team: "villain", image: "청부업자.webp", skills: ["악행", "청부", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] }, 
+            { name: "교주", tier: 6, team: "cult", image: "교주.webp", skills: ["악행", "청부", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "짐승인간", tier: 6, team: "villain", image: "짐승인간.webp", skills: ["악행", "처형", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "마담", tier: 6, team: "villain", image: "마담.webp", skills: ["악행", "처형", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "도둑", tier: 6, team: "villain", image: "도둑.webp", skills: ["악행", "처형", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "마녀", tier: 6, team: "villain", image: "마녀.webp", skills: ["악행", "처형", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "과학자", tier: 6, team: "villain", image: "과학자.webp", skills: ["악행", "처형", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "사기꾼", tier: 6, team: "villain", image: "사기꾼.webp", skills: ["악행", "처형", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "자경단원", tier: 6, team: "citizen", image: "자경단원.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "요원", tier: 6, team: "citizen", image: "요원.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "영매", tier: 6, team: "citizen", image: "영매.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "연인", tier: 6, team: "citizen", image: "연인.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "건달", tier: 6, team: "citizen", image: "건달.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "기자", tier: 6, team: "citizen", image: "기자.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "사립탐정", tier: 6, team: "citizen", image: "사립탐정.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "도굴꾼", tier: 6, team: "citizen", image: "도굴꾼.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "테러리스트", tier: 6, team: "citizen", image: "테러리스트.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "성직자", tier: 6, team: "citizen", image: "성직자.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "예언자", tier: 6, team: "citizen", image: "예언자.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "판사", tier: 6, team: "citizen", image: "판사.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "간호사", tier: 6, team: "citizen", image: "간호사.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "마술사", tier: 6, team: "citizen", image: "마술사.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "해커", tier: 6, team: "citizen", image: "해커.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "심리학자", tier: 6, team: "citizen", image: "심리학자.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "용병", tier: 6, team: "citizen", image: "용병.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "공무원", tier: 6, team: "citizen", image: "공무원.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "비밀결사", tier: 6, team: "citizen", image: "비밀결사.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "파파라치", tier: 6, team: "citizen", image: "파파라치.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "최면술사", tier: 6, team: "citizen", image: "최면술사.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+            { name: "점쟁이", tier: 6, team: "citizen", image: "점쟁이.webp", skills: ["정의", "수색", "RANDOM_3", "RANDOM_ADVANCED", "RANDOM_ADVANCED", "RANDOM_ADVANCED"] },
+        ];
+        
+        const TIER_GROUPS = {
+            1: ALL_CHARACTERS.filter(c => c.tier === 1),
+            other: ALL_CHARACTERS.filter(c => c.tier > 1)
+        };
+        
+        // --- 헬퍼 함수 ---
+        function updateCurrencyDisplay() {
+            document.getElementById('currentCurrency').textContent = currentCurrency.toLocaleString();
+            
+            const drawButton = document.getElementById('drawButton');
+            drawButton.disabled = currentCurrency < DRAW_COST;
+            drawButton.textContent = drawButton.disabled ? "재화 부족" : `카드 뽑기 (${DRAW_COST})`;
+
+            for (const tier in TICKET_COSTS) {
+                const button = document.getElementById(`buyT${tier}`);
+                const cost = TICKET_COSTS[tier];
+                if (button) { button.disabled = currentCurrency < cost; }
+            }
+        }
+
+        function buyTicket(tier) {
+            const cost = TICKET_COSTS[tier];
+            if (currentCurrency >= cost) {
+                currentCurrency -= cost;
+                alert(`${tier}티어 스킬 변경권 구매 완료! (재화 ${cost} 차감)`);
+                updateCurrencyDisplay();
+            } else {
+                alert("재화가 부족합니다!");
+            }
+        }
+        
+        function getRandomTier() { return Math.floor(Math.random() * 6) + 1; } 
+
+        function getRandomTier3Skill() {
+            const randomIndex = Math.floor(Math.random() * TIER_3_SKILLS.length);
+            return TIER_3_SKILLS[randomIndex];
+        }
+
+        function getRandomAdvancedSkill(character, usedSkills) {
+            const skillTypes = ["villain", "citizen", "common", "unique"];
+            let attempts = 0;
+            const maxAttempts = 100; 
+            while (attempts < maxAttempts) {
+                attempts++;
+                const chosenSkillType = skillTypes[Math.floor(Math.random() * skillTypes.length)];
+                let potentialSkills = [];
+                
+                if (chosenSkillType === "villain" && character.team === "villain") { potentialSkills = ADVANCED_SKILLS.villain; } 
+                else if (chosenSkillType === "citizen" && character.team === "citizen") { potentialSkills = ADVANCED_SKILLS.citizen; } 
+                else if (chosenSkillType === "common") { potentialSkills = ADVANCED_SKILLS.common; } 
+                else if (chosenSkillType === "unique") { potentialSkills = ADVANCED_SKILLS.unique[character.name] || []; }
+
+                const availableSkills = potentialSkills.filter(skill => !usedSkills.includes(skill));
+                if (availableSkills.length > 0) {
+                    const randomIndex = Math.floor(Math.random() * availableSkills.length);
+                    return availableSkills[randomIndex];
+                }
+            }
+            return "미정";
+        }
+
+        function getRandomCharacter(tier) {
+            let candidates;
+            if (tier === 1) {
+                candidates = TIER_GROUPS[1];
+            } else {
+                candidates = TIER_GROUPS.other.filter(c => c.tier === 6);
+            }
+            
+            if (candidates.length === 0) {
+                candidates = ALL_CHARACTERS; 
+            }
+
+            const randomIndex = Math.floor(Math.random() * candidates.length);
+            const baseCharacter = candidates[randomIndex];
+            
+            const chosenCharacter = { 
+                ...baseCharacter, 
+                tier: tier, 
+                skills: [...baseCharacter.skills] 
+            }; 
+            
+            if (tier >= 2) {
+                if (chosenCharacter.skills.length > 2 && chosenCharacter.skills[2] === "RANDOM_3") { chosenCharacter.skills[2] = getRandomTier3Skill(); }
+                const assignedAdvancedSkills = [];
+                for (let i = 3; i < 6; i++) {
+                    if (chosenCharacter.skills.length > i && chosenCharacter.skills[i] === "RANDOM_ADVANCED") {
+                        const newSkill = getRandomAdvancedSkill(chosenCharacter, assignedAdvancedSkills);
+                        chosenCharacter.skills[i] = newSkill;
+                        assignedAdvancedSkills.push(newSkill); 
+                    }
+                }
+            }
+            return chosenCharacter;
+        }
+
+        function drawCard() {
+            if (currentCurrency < DRAW_COST) {
+                alert("재화가 부족합니다! (현재 " + currentCurrency.toLocaleString() + ")");
+                return;
+            }
+            
+            currentCurrency -= DRAW_COST;
+            updateCurrencyDisplay(); 
+
+            const tier = getRandomTier(); 
+            const character = getRandomCharacter(tier); 
+            
+            drawnCardsData.push(character); 
+
+            // 최신 카드 영역 업데이트
+            const lastDrawnContainer = document.getElementById('lastDrawnContainer');
+            lastDrawnContainer.innerHTML = ''; 
+            
+            const lastCardElement = createCardElement(character);
+            lastDrawnContainer.appendChild(lastCardElement);
+            
+            // 전체 목록을 정렬 후 다시 그리기
+            renderCards();
+        }
+
+        /**
+         * 카드 데이터를 세로형 HTML 요소로 변환
+         * ⭐ 직업 라벨 제거됨 ⭐
+         */
+        function createCardElement(character) {
+            const cardWrapper = document.createElement('div');
+            cardWrapper.className = 'card-wrapper';
+            cardWrapper.setAttribute('data-tier', character.tier); 
+
+            const card = document.createElement('div');
+            let cardClasses = `card tier-${character.tier}`;
+            if (character.team === 'cult') {
+                cardClasses += ' team-cult'; 
+            }
+            card.className = cardClasses;
+
+
+            const charPic = document.createElement('div');
+            charPic.className = 'character-pic';
+            
+            const teamColor = TEAM_COLORS[character.team];
+            if (teamColor) {
+                charPic.style.backgroundColor = teamColor;
+            }
+            
+            charPic.style.backgroundImage = `url('${IMAGE_PATH}${character.image}')`; 
+            card.appendChild(charPic);
+
+            // 스킬 그리드 래퍼
+            const skillGridWrapper = document.createElement('div');
+            skillGridWrapper.className = 'skill-grid-wrapper';
+
+            const skillGrid = document.createElement('div');
+            skillGrid.className = 'skill-grid';
+
+            for (let i = 0; i < 6; i++) { 
+                const skillSlot = document.createElement('div');
+                skillSlot.className = 'skill-slot';
+                
+                if (i < character.tier) { 
+                    skillSlot.classList.add('open');
+                    const skillName = character.skills[i];
+                    skillSlot.textContent = skillName || `스킬 ${i + 1}`; 
+                    
+                    const skillImageFile = SKILL_IMAGE_MAP[skillName] || SKILL_IMAGE_MAP["DEFAULT"];
+                    skillSlot.style.backgroundImage = `url('${IMAGE_PATH}${skillImageFile}')`;
+                } else {
+                    skillSlot.textContent = `🔒`; 
+                }
+                
+                skillGrid.appendChild(skillSlot);
+            }
+            
+            skillGridWrapper.appendChild(skillGrid);
+            card.appendChild(skillGridWrapper);
+            
+            cardWrapper.appendChild(card);
+            return cardWrapper;
+        }
+
+
+        function renderCards() {
+            const resultContainer = document.getElementById('resultContainer');
+            resultContainer.innerHTML = ''; 
+            
+            const teamOrder = { 'citizen': 1, 'villain': 2, 'cult': 3 };
+            const sortedCards = [...drawnCardsData].sort((a, b) => {
+                if (b.tier !== a.tier) {
+                    return b.tier - a.tier;
+                }
+                if (teamOrder[a.team] !== teamOrder[b.team]) {
+                    return teamOrder[a.team] - teamOrder[b.team];
+                }
+                return a.name.localeCompare(b.name);
+            });
+
+            sortedCards.forEach(character => {
+                const cardElement = createCardElement(character);
+                resultContainer.appendChild(cardElement);
+            });
+        }
+        
+        function clearCards() {
+            if (confirm("정말로 모든 카드를 초기화하시겠습니까?")) {
+                document.getElementById('resultContainer').innerHTML = '';
+                drawnCardsData = []; 
+                
+                document.getElementById('lastDrawnContainer').innerHTML = '<p id="initialMessage">카드를 뽑아보세요!</p>';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', updateCurrencyDisplay);
+    </script>
+
+</body>
+</html>
