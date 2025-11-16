@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>카드 뽑기 시뮬레이터 (직업 및 교주팀 업데이트)</title>
+    <title>카드 뽑기 시뮬레이터</title>
     <style>
         /* [기본 스타일] */
         body {
@@ -124,9 +124,6 @@
         .card.tier-4 { background-color: #FFD700 !important; } /* 금색 */
         .card.tier-5 { background-color: #E5E4E2 !important; } /* 백금색 */
         .card.tier-6 { background-color: #B9F2FF !important; } /* 다이아몬드색 */
-
-        /* ⭐ 교주팀 카드 배경색 (요청에 따라 노란색으로 별도 지정) ⭐ */
-        .card.tier-6.team-cult { background-color: #FFFF00 !important; } 
         
         /* 캐릭터 사진 */
         .character-pic {
@@ -245,7 +242,7 @@
         const TEAM_COLORS = {
             citizen: '#1E90FF', 
             villain: '#F08080',
-            cult: '#9932CC' /* 보라색 계열로 임의 지정 */
+            cult: '#FFEA00' /* 보라색 계열로 임의 지정 */
         };
 
         const SKILL_IMAGE_MAP = {
